@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Snap Trainer</title>
+<style>
+:root{--bg:#17222d;--card:#213140;--line:#3a4d5e;--ink:#f4f7f9;--dim:#a9bac8;--hot:#ff7a45;--z1:#5f8fb4;--z2:#4fae8f;--z3:#e3b341;--z4:#ff7a45}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:560px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}h2{font-size:18px;margin:26px 0 10px}
+p{margin:8px 0;color:var(--dim)}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:8px 14px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4}button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.primary{background:var(--hot);border-color:var(--hot);color:#23120a}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+#msg{background:var(--card);border-left:4px solid var(--z3);padding:10px 12px;margin:12px 0;border-radius:4px;overflow-wrap:anywhere}
+.power{text-align:center;margin:18px 0 4px}
+.power b{font-size:104px;line-height:1;letter-spacing:-3px}.power span{font-size:24px;color:var(--dim)}
+.stats{display:flex;justify-content:space-around;text-align:center;margin:10px 0 16px}
+.stats b{display:block;font-size:26px}.stats span{color:var(--dim);font-size:14px}
+canvas{width:100%;height:120px;display:block;background:var(--card);border-radius:12px}
+.now{text-align:center;margin:14px 0}.now b{font-size:26px;display:block}.now span{color:var(--dim)}
+.adj{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10px;align-items:center;text-align:center;margin:14px 0}
+.adj button{font-size:34px;min-height:84px}.adj b{font-size:32px;display:block}.adj span{color:var(--dim);font-size:14px}
+.on{border-color:#fff;background:#34495c}
+.w{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.w small{display:block;color:var(--dim)}
+.bars{display:flex;align-items:flex-end;height:30px;gap:1px;margin-top:8px}.bars i{display:block;min-width:2px;border-radius:1px}
+label{color:var(--dim);font-size:14px;display:block}
+input{width:100%;min-height:46px;background:#14202a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:17px}
+.blk{border-top:1px solid var(--line);padding:12px 0}.blk .row{margin-bottom:8px}
+.mini button{min-height:44px;font-size:15px;padding:6px}
+</style>
+</head>
+<body><main>
+<header><h1 id="title">Snap Trainer</h1><button id="connect" class="primary">Connect</button></header>
+<div id="msg" role="status" hidden></div>
+
+<section id="home">
+  <h2>Just ride</h2>
+  <p>Set the resistance yourself with two big buttons.</p>
+  <button id="free" class="primary" style="width:100%">Start free ride</button>
+  <h2>Workouts</h2>
+  <label for="base">Steady effort, in watts: hard but holdable for about an hour. Scales the built-in workouts.</label>
+  <input id="base" type="number" inputmode="numeric" min="50" max="450" step="5" style="max-width:130px;margin:6px 0 12px">
+  <div id="list"></div>
+  <button id="new" style="width:100%">Build a workout</button>
+  <p style="margin-top:24px"><button id="demo">Try it without a trainer</button></p>
+</section>
+
+<section id="ride" hidden>
+  <div class="power"><b id="pw">--</b> <span>W</span></div>
+  <div class="stats"><div><b id="el">0:00</b><span>elapsed</span></div><div><b id="sp">--</b><span>km/h</span></div><div><b id="av">--</b><span>avg W</span></div></div>
+  <div id="wk"><canvas id="cv" aria-label="Workout profile"></canvas><div class="now"><b id="nw"></b><span id="nx"></span></div></div>
+  <div id="fr" class="row"><button id="mR">Fixed resistance</button><button id="mE">Target watts</button></div>
+  <div class="adj"><button id="dn" aria-label="Easier">−</button><div><b id="tg"></b><span id="tl"></span></div><button id="up" aria-label="Harder">+</button></div>
+  <div class="row"><button id="pause" class="primary">Start</button><button id="skip">Skip block</button><button id="end">Finish</button></div>
+  <p id="hint"></p>
+</section>
+
+<section id="edit" hidden>
+  <h2>Build a workout</h2>
+  <label for="nm">Name</label><input id="nm" maxlength="40">
+  <p id="tot"></p><div id="blks"></div>
+  <button id="add" style="width:100%">Add block</button>
+  <div class="row" style="margin-top:16px"><button id="save" class="primary">Save</button><button id="cancel">Cancel</button></div>
+</section>
+
+<section id="done" hidden>
+  <h2>Ride finished</h2><div class="stats"><div><b id="dT"></b><span>time</span></div><div><b id="dA"></b><span>avg W</span></div><div><b id="dK"></b><span>kJ</span></div></div>
+  <button id="back" class="primary" style="width:100%">Back to workouts</button>
+</section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const mmss=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+function msg(t){$("msg").textContent=t||"";$("msg").hidden=!t}
+
+/* ---------- Trainer: Wahoo's own control characteristic inside Cycling Power ---------- */
+const CTRL="a026e005-0a7d-4ab3-97fa-f1500f9feb8b", MAX_W=600;
+const enc={
+  unlock:()=>new Uint8Array([0x20,0xEE,0xFC]),
+  erg:w=>{w=clamp(Math.round(w),0,MAX_W);return new Uint8Array([0x42,w&255,w>>8])},
+  res:p=>{const v=Math.round((1-clamp(p,0,100)/100)*16383);return new Uint8Array([0x40,v&255,v>>8])}
+};
+function parsePower(dv){
+  const f=dv.getUint16(0,true),o={watts:dv.getInt16(2,true)};let i=4;
+  if(f&1)i+=1; if(f&4)i+=2;
+  if(f&16&&dv.byteLength>=i+6){o.revs=dv.getUint32(i,true);o.t=dv.getUint16(i+4,true)}
+  return o;
+}
+const T={dev:null,ctrl:null,demo:false,watts:null,kmh:null,last:null,lastRev:0,lastData:0,want:null,sent:"",busy:false,bye:false,fails:0};
+const CIRC=2.1; // metres, typical 700c road wheel
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const put=(c,b)=>c.writeValueWithResponse?c.writeValueWithResponse(b):c.writeValue(b);
+function onPower(e){
+  const m=parsePower(e.target.value),now=Date.now();T.watts=Math.max(0,m.watts);T.lastData=now;
+  if(m.revs!==undefined){
+    if(T.last){const dr=(m.revs-T.last.revs)>>>0,dt=((m.t-T.last.t)&65535)/2048;
+      if(dr>0&&dt>0){T.kmh=dr*CIRC/dt*3.6;T.lastRev=now}}
+    T.last=m;
+  }
+}
+async function open(dev){
+  const g=await dev.gatt.connect(),svc=await g.getPrimaryService(0x1818);
+  let c;try{c=await svc.getCharacteristic(CTRL)}catch{const e=new Error("nocontrol");throw e}
+  const p=await svc.getCharacteristic(0x2A63);
+  p.addEventListener("characteristicvaluechanged",onPower);await p.startNotifications();
+  try{await c.startNotifications()}catch{}
+  await put(c,enc.unlock());await wait(150);
+  T.ctrl=c;T.sent="";T.last=null;T.fails=0;
+}
+async function connect(){
+  if(T.demo){T.demo=false;T.want=null}
+  if(T.ctrl){T.bye=true;await sendNow(enc.res(0));T.dev.gatt.disconnect();T.ctrl=null;pauseRide();ui();return}
+  if(!navigator.bluetooth){msg("This browser can't use Bluetooth. On iPhone, open this page in the free Bluefy browser. On a laptop, use Chrome or Edge.");return}
+  try{
+    msg("Pick your KICKR SNAP from the list. If it's missing, spin the wheel and close other cycling apps.");
+    const d=await navigator.bluetooth.requestDevice({filters:[{services:[0x1818]},{namePrefix:"KICKR"},{namePrefix:"Wahoo"}],optionalServices:[0x1818]});
+    if(T.dev!==d)d.addEventListener("gattserverdisconnected",lost);
+    T.dev=d;T.bye=false;msg("Connecting…");await open(d);msg("");
+  }catch(e){
+    T.ctrl=null;
+    if(e.message==="nocontrol"){msg("Connected, but this device has no Wahoo resistance control. Check you picked the trainer and not a power meter.");T.bye=true;try{T.dev.gatt.disconnect()}catch{}}
+    else if(e.name==="NotFoundError")msg("No trainer was picked.");
+    else msg("Couldn't connect: "+e.name+" – "+e.message+". Close other cycling apps, then try again.");
+  }
+  ui();
+}
+async function lost(){
+  T.ctrl=null;T.watts=T.kmh=null;if(T.bye){ui();return}
+  pauseRide();ui();
+  for(let i=1;i<=5;i++){msg("Lost the trainer. Reconnecting, try "+i+" of 5…");await wait(1500*i);
+    if(T.ctrl||T.bye)return;
+    try{await open(T.dev);msg("Reconnected. Press Resume when you're ready.");ui();return}catch{}}
+  msg("Couldn't reconnect. Press Connect to try again.");ui();
+}
+async function sendNow(b){while(T.busy)await wait(30);T.busy=true;try{await put(T.ctrl,b);return true}catch{return false}finally{T.busy=false}}
+// Only the newest target matters: old ones are dropped, failed ones retried.
+async function pump(){
+  if(T.busy||!T.ctrl||!T.want)return;const b=T.want,k=b.join();if(k===T.sent)return;
+  T.busy=true;
+  try{await put(T.ctrl,b);T.sent=k;if(T.fails>=5)msg("");T.fails=0}
+  catch{if(++T.fails===5)msg("The trainer isn't accepting resistance changes. Finish the ride, then reconnect.")}
+  finally{T.busy=false}
+}
+setInterval(pump,250);
+
+/* ---------- Workouts: blocks are {n:name, s:seconds, a:start watts, b:end watts} ---------- */
+const r5=x=>Math.round(x/5)*5;
+function presets(base){
+  const B=(n,m,a,b=a)=>({n,s:Math.round(m*60),a:r5(base*a),b:r5(base*b)});
+  const it=[];for(let i=1;i<=5;i++)it.push(B("Push "+i,2,.95),B("Recover",2,.5));
+  const st=[];for(let i=1;i<=3;i++)st.push(B("Steady "+i,11,.78),B("Easy",3,.55));
+  return[
+    {id:"p1",name:"10-minute warm-up",blocks:[B("Spin up",3,.35,.5),B("Build",4,.5,.75),B("Lift",.5,.95),B("Easy",1,.5),B("Lift",.5,.95),B("Settle",1,.5)]},
+    {id:"p2",name:"30-minute steady",blocks:[B("Warm up",6,.4,.65),B("Steady",18,.7),B("Cool down",6,.6,.35)]},
+    {id:"p3",name:"30-minute intervals",blocks:[B("Warm up",6,.4,.7),...it,B("Cool down",4,.5,.35)]},
+    {id:"p4",name:"60-minute endurance",blocks:[B("Warm up",10,.4,.7),...st,B("Cool down",8,.6,.35)]}];
+}
+let base=clamp(+store.get("snap.base",150)||150,50,450),mine=store.get("snap.mine",[]);
+if(!Array.isArray(mine))mine=[];
+const total=w=>w.blocks.reduce((t,b)=>t+b.s,0);
+const colour=(w)=>w<base*.56?"#5f8fb4":w<base*.76?"#4fae8f":w<base*.91?"#e3b341":"#ff7a45";
+function at(w,t){let s=0;for(let i=0;i<w.blocks.length;i++){const b=w.blocks[i];if(t<s+b.s)return{i,b,left:s+b.s-t,end:s+b.s,w:b.a+(b.b-b.a)*(t-s)/b.s};s+=b.s}return null}
+function mk(tag,txt,cls){const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e}
+function renderList(){
+  const L=$("list");L.replaceChildren();
+  for(const w of [...presets(base),...mine]){
+    const own=!w.id.startsWith("p"),row=mk("div",null,"w"),l=mk("div");
+    l.append(mk("b",w.name),mk("small",Math.round(total(w)/60)+" min, peak "+Math.max(...w.blocks.flatMap(b=>[b.a,b.b]))+" W"));
+    const bars=mk("div",null,"bars"),mx=Math.max(...w.blocks.flatMap(b=>[b.a,b.b]),1);
+    w.blocks.forEach(b=>{const i=mk("i"),m=(b.a+b.b)/2;i.style.cssText=`flex:${b.s};height:${Math.max(8,m/mx*100)}%;background:${colour(m)}`;bars.append(i)});
+    l.append(bars);const r=mk("div",null,"mini");r.style.cssText="display:grid;gap:6px";
+    const go=mk("button","Ride");go.onclick=()=>begin(w);
+    const ed=mk("button",own?"Edit":"Copy");ed.onclick=()=>edit(w,own);r.append(go,ed);row.append(l,r);L.append(row);
+  }
+}
+/* ---------- Editor ---------- */
+let D=null;
+function edit(w,own){D=w?JSON.parse(JSON.stringify(w)):{name:"My workout",blocks:[{n:"Warm up",s:300,a:60,b:100},{n:"Steady",s:1200,a:110,b:110},{n:"Cool down",s:300,a:90,b:50}]};
+  if(!own){D.id="m"+Date.now();if(w)D.name=w.name+" copy"}D.own=!!own;$("nm").value=D.name;show("edit");renderEdit()}
+function renderTot(){$("tot").textContent="Total "+mmss(total(D))}
+function renderEdit(){
+  renderTot();const E=$("blks");E.replaceChildren();
+  D.blocks.forEach((b,i)=>{
+    const c=mk("div",null,"blk"),r=mk("div",null,"row");
+    const f=(lab,val,set,num)=>{const l=mk("label",lab),x=mk("input");x.value=val;if(num){x.type="number";x.inputMode="decimal";x.step="any"}else x.maxLength=24;x.onchange=()=>{x.value=set(x.value);renderTot()};l.append(x);return l};
+    r.append(f("Minutes",+(b.s/60).toFixed(2),v=>{b.s=Math.round(clamp(+v||1,.1,240)*60);return +(b.s/60).toFixed(2)},1),
+      f("From W",b.a,v=>b.a=clamp(Math.round(+v||0),20,MAX_W),1),f("To W",b.b,v=>b.b=clamp(Math.round(+v||0),20,MAX_W),1));
+    const m=mk("div",null,"row mini"),bt=(t,fn,dis)=>{const x=mk("button",t);x.disabled=!!dis;x.onclick=()=>{fn();renderEdit()};return x},B=D.blocks;
+    m.append(bt("Up",()=>B.splice(i-1,0,B.splice(i,1)[0]),!i),bt("Down",()=>B.splice(i+1,0,B.splice(i,1)[0]),i===B.length-1),bt("Repeat",()=>B.splice(i+1,0,{...b})),bt("Remove",()=>B.splice(i,1),B.length<2));
+    const n=f("Block "+(i+1),b.n,v=>b.n=v.trim()||"Block");n.style.marginBottom="8px";c.append(n,r,m);E.append(c)});
+  if(D.own&&!$("del")){const x=mk("button","Delete workout");x.id="del";x.style.cssText="width:100%;margin-top:10px";x.onclick=()=>{if(x.dataset.sure){mine=mine.filter(w=>w.id!==D.id);store.set("snap.mine",mine);x.remove();show("home")}else{x.dataset.sure=1;x.textContent="Tap again to delete for good"}};$("edit").append(x)}
+}
+/* ---------- Ride ---------- */
+let R=null,lock=null;
+function begin(w){
+  if(!T.ctrl&&!T.demo){msg("Connect your trainer first, or use the try-out at the bottom.");scrollTo(0,0);return}
+  msg("");R={w,t:0,on:false,started:false,mode:w?"erg":"res",res:20,watts:r5(base*.5),scale:100,tick:0,sum:0,ws:0};
+  T.want=enc.res(0);show("ride");draw();
+}
+async function wake(){try{lock=await navigator.wakeLock.request("screen")}catch{}}
+function toggle(){if(!R)return;if(R.on){pauseRide();return}
+  if(!T.ctrl&&!T.demo){msg("The trainer isn't connected. Press Connect first.");return}
+  msg("");R.on=R.started=true;R.tick=Date.now();wake();step()}
+function pauseRide(){if(R&&R.on){R.on=false;try{lock&&lock.release()}catch{}lock=null}if(R){T.want=enc.res(0);draw()}}
+function target(){return R.w?(at(R.w,R.t)?.w??0)*R.scale/100:R.watts}
+function step(){
+  if(!R)return;const now=Date.now();
+  if(T.demo){const goal=R.on?(R.mode==="erg"?target():40+R.res*3.2):0;T.watts=Math.max(0,Math.round((T.watts||0)*.7+goal*.3+(R.on?Math.random()*8-4:0)));T.kmh=R.on?27+Math.random():0}
+  else{if(now-T.lastData>4000)T.watts=null;if(now-T.lastRev>4000)T.kmh=0}
+  if(R.on){const dt=(now-R.tick)/1000;R.tick=now;R.t+=dt;if(T.watts!=null){R.sum+=T.watts*dt;R.ws+=dt}
+    if(R.w&&R.t>=total(R.w)){R.t=total(R.w);finish();return}
+    T.want=R.mode==="erg"?enc.erg(target()):enc.res(R.res)}
+  draw();
+}
+setInterval(step,500);
+function finish(){R.on=false;T.want=enc.res(0);try{lock&&lock.release()}catch{}lock=null;
+  $("dT").textContent=mmss(R.t);$("dA").textContent=R.ws?Math.round(R.sum/R.ws):"--";$("dK").textContent=Math.round(R.sum/1000);R=null;show("done")}
+function nudge(d){if(!R)return;if(R.w)R.scale=clamp(R.scale+d*5,50,150);else if(R.mode==="res")R.res=clamp(R.res+d*2,0,100);else R.watts=clamp(R.watts+d*5,20,MAX_W);step()}
+function draw(){
+  if(!R)return;
+  $("pw").textContent=T.watts??"--";$("sp").textContent=T.kmh==null?"--":T.kmh.toFixed(1);$("el").textContent=mmss(R.t);$("av").textContent=R.ws?Math.round(R.sum/R.ws):"--";
+  $("pause").textContent=R.on?"Pause":R.started?"Resume":"Start";$("skip").hidden=$("wk").hidden=!R.w;$("fr").hidden=!!R.w;
+  $("mR").className=R.mode==="res"?"on":"";$("mE").className=R.mode==="erg"?"on":"";
+  if(R.w){const c=at(R.w,R.t),n=c&&R.w.blocks[c.i+1];
+    $("tg").textContent=Math.round(target())+" W";$("tl").textContent="target, "+R.scale+"% effort";
+    $("nw").textContent=c?c.b.n+" "+mmss(Math.ceil(c.left)):"";$("nx").textContent=n?"Next: "+n.n+", "+Math.round(n.a*R.scale/100)+" W":"Last block";paint()}
+  else{$("tg").textContent=R.mode==="res"?R.res+"%":R.watts+" W";$("tl").textContent=R.mode==="res"?"resistance":"target"}
+  $("hint").textContent=R.mode==="erg"?"The trainer adjusts itself to hold the target, so pick an easy gear and keep your legs turning. If it bogs down, press Pause to release it.":"Resistance stays put. Change gear or use the buttons.";
+}
+function paint(){
+  const c=$("cv"),d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;
+  if(c.width!==Math.round(W*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}
+  const x=c.getContext("2d");x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);
+  const tot=total(R.w),mx=Math.max(...R.w.blocks.flatMap(b=>[b.a,b.b]))*1.12;let s=0;
+  for(const b of R.w.blocks){const x0=s/tot*W,x1=(s+b.s)/tot*W;x.globalAlpha=s+b.s<=R.t?.4:1;x.fillStyle=colour((b.a+b.b)/2);
+    x.beginPath();x.moveTo(x0,H);x.lineTo(x0,H-b.a/mx*H);x.lineTo(x1-1,H-b.b/mx*H);x.lineTo(x1-1,H);x.fill();s+=b.s}
+  x.globalAlpha=1;x.fillStyle="#fff";x.fillRect(clamp(R.t/tot*W-1.5,0,W-3),0,3,H);
+}
+/* ---------- Screens ---------- */
+function show(id){for(const s of["home","ride","edit","done"])$(s).hidden=s!==id;if(id!=="edit")$("del")?.remove();if(id==="home")renderList();ui();scrollTo(0,0)}
+function ui(){$("connect").textContent=T.demo?"Leave try-out":T.ctrl?"Disconnect":"Connect";$("connect").className=T.ctrl||T.demo?"":"primary"}
+$("connect").onclick=()=>{if(T.demo){T.demo=false;T.want=null;T.watts=T.kmh=null;R=null;msg("");show("home")}else connect()};
+$("free").onclick=()=>begin(null);$("new").onclick=()=>edit(null,false);
+$("demo").onclick=()=>{if(T.ctrl){msg("Your trainer is connected, so just start a ride.");return}T.demo=true;T.watts=0;msg("Try-out mode: the power numbers are simulated.");ui()};
+$("base").value=base;$("base").onchange=e=>{base=clamp(Math.round(+e.target.value||150),50,450);e.target.value=base;store.set("snap.base",base);renderList()};
+$("pause").onclick=toggle;$("end").onclick=()=>{if(R.started)finish();else{R=null;show("home")}};
+$("skip").onclick=()=>{const c=at(R.w,R.t);if(c){R.t=c.end;R.tick=Date.now();if(R.t>=total(R.w)&&R.started)finish();else if(R.t>=total(R.w)){R=null;show("home")}else step()}};
+$("up").onclick=()=>nudge(1);$("dn").onclick=()=>nudge(-1);
+$("mR").onclick=()=>{R.mode="res";step()};$("mE").onclick=()=>{R.mode="erg";step()};
+$("add").onclick=()=>{const l=D.blocks[D.blocks.length-1];D.blocks.push({n:"Block",s:300,a:l.b,b:l.b});renderEdit()};
+$("save").onclick=()=>{const w={id:D.id,name:$("nm").value.trim()||"My workout",blocks:D.blocks};const i=mine.findIndex(m=>m.id===w.id);if(i<0)mine.push(w);else mine[i]=w;const ok=store.set("snap.mine",mine);show("home");msg(ok?"":"This browser won't save data, so the workout will disappear when you close the page.")};
+$("cancel").onclick=$("back").onclick=()=>show("home");
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&R?.on)wake()});
+show("home");
+</script></body></html>
+
